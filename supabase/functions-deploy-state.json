@@ -1,0 +1,17 @@
+{
+  "projectId": "72337285",
+  "functions": {
+    "create-booking": {
+      "hasChanged": false,
+      "hash": "0725380d4b052ee7379b6631a65a959ae3cf405caeb75a66a66232ada99d6fdf"
+    },
+    "provision-admin": {
+      "hasChanged": false,
+      "hash": "c83294895762c3faa6b1aff0cae78ec73845e62bee65e638ddc944081afdfb08"
+    },
+    "submit-enquiry": {
+      "hasChanged": false,
+      "hash": "38795c9c10161762cbb19963ee806a94ea82e9abdc08f6402552305268bcd310"
+    }
+  }
+}

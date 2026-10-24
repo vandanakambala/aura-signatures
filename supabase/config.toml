@@ -1,0 +1,8 @@
+[functions.create-booking]
+verify_jwt = false
+
+[functions.submit-enquiry]
+verify_jwt = false
+
+[functions.provision-admin]
+verify_jwt = false
