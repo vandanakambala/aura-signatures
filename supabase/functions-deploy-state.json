@@ -12,6 +12,10 @@
     "submit-enquiry": {
       "hasChanged": false,
       "hash": "38795c9c10161762cbb19963ee806a94ea82e9abdc08f6402552305268bcd310"
+    },
+    "update-booking-status": {
+      "hasChanged": false,
+      "hash": "2f9179a37223f114852f58eec9112a05c02162dd10ff55a70d08f3ccc145d3c3"
     }
   }
 }

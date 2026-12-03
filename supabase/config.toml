@@ -6,3 +6,6 @@ verify_jwt = false
 
 [functions.provision-admin]
 verify_jwt = false
+
+[functions.update-booking-status]
+verify_jwt = false

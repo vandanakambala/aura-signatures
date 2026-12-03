@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Download, LogOut, Phone, RefreshCw, Search, ShieldCheck, ShieldAlert, ShieldPlus, MessageCircle, Calendar, X } from 'lucide-react';
+import { Download, LogOut, Phone, RefreshCw, Search, ShieldCheck, ShieldAlert, ShieldPlus, MessageCircle, Calendar, X, Check, XCircle, Clock, Loader2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { formatDisplayDate, formatTime } from '@/lib/whatsapp';
 
@@ -165,16 +165,51 @@ export function Admin() {
     setPassword('');
   }
 
+  const [statusBusyId, setStatusBusyId] = useState<string | null>(null);
+  const [statusNotice, setStatusNotice] = useState<{ ref: string; text: string } | null>(null);
+
   async function updateStatus(booking: Booking, status: string) {
-    const { error } = await supabase.from('bookings').update({ status }).eq('id', booking.id);
-    if (error) {
-      console.error('booking status update failed', error);
-      setDataError('Could not update that booking status.');
-      return;
+    setStatusBusyId(booking.id);
+    setStatusNotice(null);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token ?? '';
+      const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/update-booking-status`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`,
+          apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
+        },
+        body: JSON.stringify({ bookingId: booking.id, status }),
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        setDataError(body.error || 'Could not update that booking status.');
+        return;
+      }
+      const updated = { ...booking, status };
+      setBookings((current) => current.map((item) => (item.id === booking.id ? updated : item)));
+      setSelectedBooking(updated);
+      if (status === 'Confirmed') {
+        const note = body.customerNotified === 'sent'
+          ? `Booking confirmed. WhatsApp confirmation sent to the customer.`
+          : body.customerNotified === 'not_configured'
+            ? `Booking confirmed. WhatsApp is not configured — customer not notified.`
+            : `Booking confirmed, but the WhatsApp notification failed.`;
+        setStatusNotice({ ref: booking.booking_reference, text: note });
+      } else if (status === 'Cancelled') {
+        const note = body.customerNotified === 'sent'
+          ? `Booking rejected. WhatsApp rejection notice sent to the customer.`
+          : body.customerNotified === 'not_configured'
+            ? `Booking rejected. WhatsApp is not configured — customer not notified.`
+            : `Booking rejected, but the WhatsApp notification failed.`;
+        setStatusNotice({ ref: booking.booking_reference, text: note });
+      }
+    } catch {
+      setDataError('Network error. Could not update the booking status.');
     }
-    const updated = { ...booking, status };
-    setBookings((current) => current.map((item) => (item.id === booking.id ? updated : item)));
-    setSelectedBooking(updated);
+    setStatusBusyId(null);
   }
 
   const filteredBookings = useMemo(() => bookings.filter((booking) => {
@@ -408,11 +443,52 @@ export function Admin() {
               <a href={`tel:${selectedBooking.customer_phone}`} className="btn-ghost"><Phone className="h-4 w-4" /> Call customer</a>
               <a href={`https://wa.me/91${formatPhone(selectedBooking.customer_phone)}`} target="_blank" rel="noopener noreferrer" className="btn-ghost"><MessageCircle className="h-4 w-4" /> WhatsApp</a>
             </div>
-            <label className="label-luxe mt-7 block">Update status
-              <select className="input-luxe mt-2" value={selectedBooking.status} onChange={(e) => void updateStatus(selectedBooking, e.target.value)}>
-                {statuses.map((status) => <option key={status}>{status}</option>)}
-              </select>
-            </label>
+            <div className="mt-7">
+              <p className="label-luxe mb-3">Update status</p>
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() => void updateStatus(selectedBooking, 'Pending')}
+                  disabled={statusBusyId === selectedBooking.id || selectedBooking.status === 'Pending'}
+                  className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-4 py-2.5 text-sm text-white/80 transition-colors hover:border-champagne-400/40 hover:text-champagne-200 disabled:opacity-40"
+                >
+                  {statusBusyId === selectedBooking.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Clock className="h-4 w-4" />}
+                  Mark Pending
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void updateStatus(selectedBooking, 'Confirmed')}
+                  disabled={statusBusyId === selectedBooking.id || selectedBooking.status === 'Confirmed'}
+                  className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-4 py-2.5 text-sm text-emerald-200 transition-colors hover:border-emerald-400/50 hover:bg-emerald-400/15 disabled:opacity-40"
+                >
+                  {statusBusyId === selectedBooking.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                  Confirm
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void updateStatus(selectedBooking, 'Cancelled')}
+                  disabled={statusBusyId === selectedBooking.id || selectedBooking.status === 'Cancelled'}
+                  className="inline-flex items-center gap-2 rounded-full border border-red-400/30 bg-red-400/10 px-4 py-2.5 text-sm text-red-200 transition-colors hover:border-red-400/50 hover:bg-red-400/15 disabled:opacity-40"
+                >
+                  {statusBusyId === selectedBooking.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4" />}
+                  Reject
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void updateStatus(selectedBooking, 'Completed')}
+                  disabled={statusBusyId === selectedBooking.id || selectedBooking.status === 'Completed'}
+                  className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-4 py-2.5 text-sm text-white/80 transition-colors hover:border-champagne-400/40 hover:text-champagne-200 disabled:opacity-40"
+                >
+                  {statusBusyId === selectedBooking.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                  Mark Completed
+                </button>
+              </div>
+              {statusNotice && statusNotice.ref === selectedBooking.booking_reference && (
+                <p className="mt-4 rounded-lg border border-champagne-400/20 bg-champagne-400/[0.06] px-4 py-3 text-sm text-champagne-100">
+                  {statusNotice.text}
+                </p>
+              )}
+            </div>
           </div>
         </div>
       )}
